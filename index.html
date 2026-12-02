@@ -888,6 +888,10 @@ footer .foot-short{display:none}
 /* tablet y celular: los países en una fila que se desplaza de lado, para no quitarle alto al mapa */
 @media(max-width:900px){#list{padding:8px 12px}.cc-head{margin-bottom:6px}.cc-grid{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}#list .row{flex:0 0 auto}}
 
+/* ---- «Otras herramientas» en la pestaña Corredores CAF y rutas: desplegables agrupados ---- */
+.caf-tools{margin-top:18px;padding-top:12px;border-top:1px solid var(--line)}
+.caf-tools details.rt{margin:0 0 8px}
+
 /* ---- Barra de herramientas arriba del mapa: deja de flotar sobre el mapa ---- */
 #mapwrap{display:flex;flex-direction:column}
 #map{position:relative;inset:auto;flex:1 1 auto;min-height:0}
@@ -1328,7 +1332,10 @@ let cafMode='red',cafSelected=null;
 const cafLayer=L.layerGroup(),cafFocus=L.layerGroup().addTo(map);
 const cafCountryName=cc=>cc==='PA'?'Panamá':cName(cc);
 const cafPanel=document.getElementById('cafPanel');
-cafPanel.innerHTML='<h2 style="margin:0 0 2px">Corredores CAF y rutas</h2><h3 class="caf-sub">Conocimiento CAF</h3><p class="caf-intro">Corredores, cargas y proyectos documentados. La red mantiene sus fuentes y atributos originales; CAF agrega contexto con evidencia por página.</p><div class="caf-fields"><label>País<select id="cafCountry"><option value="">Toda la documentación</option></select></label><label>Contenido<select id="cafType"><option value="corridors">Corredores</option><option value="projects">Proyectos</option></select></label><label class="wide">Cadena productiva<select id="cafCargo"><option value="">Todas las cadenas</option></select></label><label class="wide">Buscar<input id="cafSearch" type="search" placeholder="Corredor, producto, nodo…"></label></div><div class="caf-note">Diagnósticos principalmente de 2017 y 2020; Chile incluye un perfil de 2025. Las propuestas no acreditan obras ejecutadas ni servicios vigentes en 2026.</div><div class="caf-bulk"><button class="btn" id="cafShowAll">Mostrar todos los corredores</button><button class="btn" id="cafShowFiltered">Mostrar filtrados</button><button class="btn" id="cafHideAll">Ocultar todos</button><button class="btn" id="cafFitRoutes">Encuadrar visibles</button></div><div id="cafCount" class="caf-count" role="status" aria-live="polite"></div><div id="cafList"></div><section id="cafDetail" class="caf-detail" hidden aria-label="Ficha documental"></section><p class="caf-intro">Los nodos son ubicaciones aproximadas. Al seleccionar un corredor, se muestra su ruta calculada sobre la capa cuando existe conectividad; los enlaces restantes son esquemáticos. Los km originales no se modifican.</p><button class="btn" id="cafExport">Exportar selección JSON</button>';
+cafPanel.innerHTML='<h2 style="margin:0 0 2px">Corredores CAF y rutas</h2><h3 class="caf-sub">Conocimiento CAF</h3><p class="caf-intro">Corredores, cargas y proyectos documentados. La red mantiene sus fuentes y atributos originales; CAF agrega contexto con evidencia por página.</p><div class="caf-fields"><label>País<select id="cafCountry"><option value="">Toda la documentación</option></select></label><label>Contenido<select id="cafType"><option value="corridors">Corredores</option><option value="projects">Proyectos</option></select></label><label class="wide">Cadena productiva<select id="cafCargo"><option value="">Todas las cadenas</option></select></label><label class="wide">Buscar<input id="cafSearch" type="search" placeholder="Corredor, producto, nodo…"></label></div><div class="caf-note">Diagnósticos principalmente de 2017 y 2020; Chile incluye un perfil de 2025. Las propuestas no acreditan obras ejecutadas ni servicios vigentes en 2026.</div><div class="caf-bulk"><button class="btn" id="cafShowAll">Mostrar todos los corredores</button><button class="btn" id="cafShowFiltered">Mostrar filtrados</button><button class="btn" id="cafHideAll">Ocultar todos</button><button class="btn" id="cafFitRoutes">Encuadrar visibles</button></div><div id="cafCount" class="caf-count" role="status" aria-live="polite"></div><div id="cafList"></div><section id="cafDetail" class="caf-detail" hidden aria-label="Ficha documental"></section><p class="caf-intro">Los nodos son ubicaciones aproximadas. Al seleccionar un corredor, se muestra su ruta calculada sobre la capa cuando existe conectividad; los enlaces restantes son esquemáticos. Los km originales no se modifican.</p><button class="btn" id="cafExport">Exportar selección JSON</button>'+
+ // «Otras herramientas» (pedido del PD, 02/12/2026): cada herramienta es un desplegable cerrado que se abre cuando hace falta.
+ // Para sumar una herramienta nueva, se agrega su <details class="rt"> dentro de #cafTools.
+ '<section class="caf-tools" id="cafTools" aria-labelledby="cafToolsTitle"><h3 class="caf-sub" id="cafToolsTitle">Otras herramientas</h3></section>';
 const countrySelect=document.getElementById('cafCountry'),cargoSelect=document.getElementById('cafCargo');
 for(const cc of [...new Set(CAF.corridors.flatMap(c=>c.countries))].sort((a,b)=>cafCountryName(a).localeCompare(cafCountryName(b))))countrySelect.add(new Option(cafCountryName(cc),cc));
 for(const cargo of [...new Set(CAF.corridors.map(c=>c.cargo))].sort())cargoSelect.add(new Option(cargo,cargo));
@@ -1954,7 +1961,7 @@ function rtPicked(ll,name){
  RT[RT.pick]=o;RT[RT.pick+'Txt']=txt;document.getElementById(RT.pick==='from'?'rtFrom':'rtTo').value=txt;
  rtSetPick(null);cafSetMode('caf');const box=document.getElementById('rtBox');box.open=true;box.scrollIntoView({block:'nearest'});return true;
 }
-// ---- Interfaz en "Corredores CAF y rutas" (D-0022: debajo de Conocimiento CAF, plegado) ----
+// ---- Interfaz en "Corredores CAF y rutas" › «Otras herramientas» (D-0022: debajo de Conocimiento CAF, plegado) ----
 (function(){
  RT.stIndex=new Map();
  for(const cc in GIS.points)for(const p of GIS.points[cc]){if(p[2]<0)continue;const k=GIS.names[p[2]]+' · '+cName(cc);if(!RT.stIndex.has(k))RT.stIndex.set(k,{ll:L.latLng(p[1],p[0]),name:k});}
@@ -1972,7 +1979,7 @@ function rtPicked(ll,name){
    <div id="rtOut" role="status" aria-live="polite"></div>
    <p class="caf-note">Criterio inicial definido por el PD (02/12/2026): continuidad física sobre la capa y compatibilidad de trocha. Busca primero un recorrido en una sola trocha (interoperable) y, si no existe o es mucho más largo, el recorrido con cambios de trocha, indicando dónde. Muestra rutas posibles en los datos; no son servicios ni rutas operativas.</p>
   </div><datalist id="rtStations"></datalist>`;
- document.getElementById('cafPanel').appendChild(box);
+ document.getElementById('cafTools').appendChild(box);
  const dl=box.querySelector('#rtStations');dl.innerHTML=[...RT.stIndex.keys()].sort((a,b)=>a.localeCompare(b,'es')).map(k=>`<option value="${esc(k)}">`).join('');
  document.getElementById('rtGo').onclick=rtCalc;
  document.getElementById('rtClear').onclick=()=>{RT.from=RT.to=null;document.getElementById('rtFrom').value='';document.getElementById('rtTo').value='';document.getElementById('rtOut').innerHTML='';railSelection.clearLayers();};
