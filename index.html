@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OFL · Visor GIS regional v2.8 · Red Ferroviaria</title>
+<title>OFL · Visor GIS regional v3.0 · Red Ferroviaria</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"></noscript>
@@ -944,6 +944,8 @@ footer .foot-short{display:none}
  .map-rail{bottom:24px}
 }
 @media print{.map-tools{display:none!important}#map{position:absolute;inset:0}}
+/* D-0027: con el estilo «País» por defecto la leyenda lista 11 países; en pantallas bajas se desplaza en vez de tapar el mapa */
+@media(max-width:1100px){.map-rail #legend{max-height:34vh;overflow:auto}}
 
 </style>
 </head>
@@ -953,7 +955,7 @@ footer .foot-short{display:none}
   <div class="titles"><h1>Observatorio Ferroviario Latinoamericano · Visor GIS regional</h1>
   <span class="sub">Convenio CAF – ALAF · Etapa 02 · Eje 1 · Red ferroviaria</span></div>
   <span class="spacer"></span>
-  <span class="tag warn">Versión 2.8 · capas actualizadas</span>
+  <span class="tag warn">Versión 3.0</span>
   <span class="tag">Corte de datos: 20/11/2026</span>
 </header>
 <section class="kpis" id="kpis" aria-label="Resumen"></section>
@@ -1094,7 +1096,7 @@ const base = L.layerGroup([
 const canvas = L.canvas({padding:.3}); map.options.renderer=canvas; // v2.8: sin lienzos extra que tapen la red
 
 // selCC: países elegidos en el selector (uno o varios, D-0023). Vacío = toda la región.
-let style='op', selCC=[], selLine=null, lastClick=null;
+let style='pais', selCC=[], selLine=null, lastClick=null;
 const layers={}, bounds={}, dyn={};
 const stLayer=L.layerGroup(), crLayer=L.layerGroup(); let stBuilt=false;
 
@@ -1253,10 +1255,13 @@ function legend(){
 function buildStations(){
   if(stBuilt) return; stBuilt=true;
   for(const cc in GIS.points) for(const p of GIS.points[cc]){
-    const cm=L.circleMarker([p[1],p[0]],{renderer:canvas,radius:2.8,weight:.9,color:'#0e1a25',fillColor:p[3]===1?'#ffffff':'#cab981',fillOpacity:1,bubblingMouseEvents:false});
+    // D-0027: el mismo punto (dorado; blanco si está inactiva) con línea blanca y borde negro.
+    // El círculo de abajo da el borde y recibe los clics; el de arriba es el punto y no es interactivo.
+    const cm=L.circleMarker([p[1],p[0]],{renderer:canvas,radius:3.6,weight:1,color:'#000000',fillColor:'#ffffff',fillOpacity:1,bubblingMouseEvents:false});
     cm.on('click',e=>{L.DomEvent.stopPropagation(e); stationCard(cc,p);}); cm.ofl={cc,p};
     cm.bindTooltip((p[2]>=0?GIS.names[p[2]]:'Estación sin nombre')+' · '+cName(cc)+(p[4]>=0?'<br>'+esc(V[p[4]])+(p[3]===1?' · inhabilitada':''):''));
     cm.addTo(stLayer);
+    L.circleMarker([p[1],p[0]],{renderer:canvas,radius:2.1,stroke:false,fillColor:p[3]===1?'#ffffff':'#cab981',fillOpacity:1,interactive:false}).addTo(stLayer);
   }
 }
 function buildCrossings(){
@@ -1287,11 +1292,24 @@ function kpis(){
   // operadoras: nombres distintos de la capa (unificando variantes de escritura); no cuenta "sin concesionar" ni entes históricos
   const ops=new Set();
   for(const cc in GIS.lines) for(const r of GIS.lines[cc]){ if(r[4]<0) continue; const o=GIS.opers[r[4]]; if(/sin concesionar|sin operador|hist[oó]rico/i.test(o)) continue; ops.add(OPER_ALIAS[o]||o); }
+  // D-0027: indicadores generales de infraestructura, sumados de los tramos y puntos de la capa (sin cifras externas)
+  let nEst=0; for(const cc in GIS.points) nEst+=GIS.points[cc].length;
+  const kmG={}; let kmEl=0, kmEnEl=0, kmOtra=0;
+  for(const cc in GIS.lines){ const ie=GIS.cols[cc].indexOf('elec');
+    for(const r of GIS.lines[cc]){ kmG[r[2]]=(kmG[r[2]]||0)+r[5];
+      const e=ie<0||r[6][ie]<0?'':V[r[6][ie]];
+      if(/^en electrificaci|construcci/i.test(e)) kmEnEl+=r[5];
+      else if(/^(electrificad|catenaria|cc_)/i.test(e)) kmEl+=r[5];
+      else if(/^otra$/i.test(e)) kmOtra+=r[5]; } }
+  const g=mm=>kmG[mm]||0;
   const k=[[C.length,'países en el visor'],
            [fmt0(kmTot)+' km',`de red en la capa · ${fmt0(kmOp)} km operativos${kmEc?` · ${fmt0(kmEc)} km en construcción`:''}`],
            [GIS.crossings.length,'cruces ferroviarios internacionales'],
-           [ops.size,'operadoras ferroviarias']];
-  document.getElementById('kpis').innerHTML=k.map(([v,t])=>`<div class="kpi"><b>${v}</b><span>${t}</span></div>`).join('');
+           [ops.size,'operadoras ferroviarias'],
+           [fmt0(nEst),'estaciones en la capa','Puntos de estación de las capas de cada país (incluye paradas y activos ferroviarios)'],
+           [fmt0(g(1000))+' km',`trocha métrica · ${fmt0(g(1435))} estándar · ${fmt0(g(1600)+g(1676))} ancha`,'Suma de tramos de la capa por trocha. Métrica 1.000 mm; estándar 1.435 mm; ancha 1.600 y 1.676 mm'],
+           [fmt0(kmEl)+' km',`electrificados${kmEnEl?` · ${fmt0(kmEnEl)} en electrificación`:''}`,`Según el campo de electrificación de la capa.${kmOtra?` No cuenta ${fmt0(kmOtra)} km marcados «OTRA» sin detalle.`:''}`]];
+  document.getElementById('kpis').innerHTML=k.map(([v,t,ay])=>`<div class="kpi"${ay?` title="${esc(ay)}"`:''}><b>${v}</b><span>${t}</span></div>`).join('');
   const cnt={pub:0,val:0,rev:0,ana:0}; C.forEach(c=>cnt[c.s]++);
   document.getElementById('counts').innerHTML=Object.keys(cnt).map(s=>`<span><i class="dot" style="background:${ST[s].c}"></i>${ST[s].t}: ${cnt[s]}</span>`).join('');
 }
